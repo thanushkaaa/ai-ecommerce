@@ -9,12 +9,27 @@ def train():
     print("[INFO] Starting KNN Model Training...")
     
     # 1. Connect to MySQL database
-    db_config = {
-        "host": "localhost",
-        "user": "root",
-        "password": "root",
-        "database": "ai_ecommerce"
-    }
+    import urllib.parse as urlparse
+    
+    db_url = os.environ.get("DATABASE_URL")
+    if db_url:
+        url = urlparse.urlparse(db_url)
+        db_config = {
+            "host": url.hostname,
+            "user": urlparse.unquote(url.username or ""),
+            "password": urlparse.unquote(url.password or ""),
+            "database": url.path.lstrip('/'),
+            "port": url.port or 3306
+        }
+    else:
+        db_config = {
+            "host": os.environ.get("DB_HOST", "localhost"),
+            "user": os.environ.get("DB_USER", "root"),
+            "password": os.environ.get("DB_PASSWORD", "root"),
+            "database": os.environ.get("DB_DATABASE", "ai_ecommerce"),
+            "port": int(os.environ.get("DB_PORT", 3306))
+        }
+
     
     try:
         conn = mysql.connector.connect(**db_config)
@@ -86,15 +101,15 @@ def train():
     model_knn.fit(pivot_df.values)
     
     # Save the files in the ml directory
-    os.makedirs("ml", exist_ok=True)
+    script_dir = os.path.dirname(os.path.abspath(__file__))
     
-    joblib.dump(model_knn, "ml/knn_model.pkl")
-    joblib.dump(pivot_df, "ml/pivot_matrix.pkl")
+    joblib.dump(model_knn, os.path.join(script_dir, "knn_model.pkl"))
+    joblib.dump(pivot_df, os.path.join(script_dir, "pivot_matrix.pkl"))
     
     print("[SUCCESS] KNN Model and Pivot Matrix saved successfully!")
     
     # Save a CSV dataset for requirements submission
-    df.to_csv("ml/dataset.csv", index=False)
+    df.to_csv(os.path.join(script_dir, "dataset.csv"), index=False)
     print("[SUCCESS] Dataset saved to ml/dataset.csv")
     return True
 

@@ -4,12 +4,26 @@ import mysql.connector
 
 def get_popular_products():
     # Fallback to general popular products
-    db_config = {
-        "host": "localhost",
-        "user": "root",
-        "password": "root",
-        "database": "ai_ecommerce"
-    }
+    import os
+    import urllib.parse as urlparse
+    db_url = os.environ.get("DATABASE_URL")
+    if db_url:
+        url = urlparse.urlparse(db_url)
+        db_config = {
+            "host": url.hostname,
+            "user": urlparse.unquote(url.username or ""),
+            "password": urlparse.unquote(url.password or ""),
+            "database": url.path.lstrip('/'),
+            "port": url.port or 3306
+        }
+    else:
+        db_config = {
+            "host": os.environ.get("DB_HOST", "localhost"),
+            "user": os.environ.get("DB_USER", "root"),
+            "password": os.environ.get("DB_PASSWORD", "root"),
+            "database": os.environ.get("DB_DATABASE", "ai_ecommerce"),
+            "port": int(os.environ.get("DB_PORT", 3306))
+        }
     try:
         conn = mysql.connector.connect(**db_config)
         cursor = conn.cursor()
@@ -46,13 +60,19 @@ def main():
         import joblib
         import pandas as pd
         import numpy as np
+        import os
+
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        knn_path = os.path.join(script_dir, "knn_model.pkl")
+        pivot_path = os.path.join(script_dir, "pivot_matrix.pkl")
 
         # Check if files exist
-        if not (sys.path.append(".") or (pd.Series(["ml/knn_model.pkl", "ml/pivot_matrix.pkl"]).apply(pd.io.common.file_exists).all() if hasattr(pd.io.common, 'file_exists') else (pd.io.common.os.path.exists("ml/knn_model.pkl") and pd.io.common.os.path.exists("ml/pivot_matrix.pkl")))):
-            pass
+        if not (os.path.exists(knn_path) and os.path.exists(pivot_path)):
+            print(json.dumps(get_popular_products()))
+            return
             
-        model_knn = joblib.load("ml/knn_model.pkl")
-        pivot_df = joblib.load("ml/pivot_matrix.pkl")
+        model_knn = joblib.load(knn_path)
+        pivot_df = joblib.load(pivot_path)
         
         # Check if user has interactions
         if user_id not in pivot_df.columns:
@@ -104,12 +124,26 @@ def main():
         # Filter out products the user has already purchased (interaction_type = purchase)
         # We can query purchases from DB to filter precisely
         purchased_pids = []
-        db_config = {
-            "host": "localhost",
-            "user": "root",
-            "password": "root",
-            "database": "ai_ecommerce"
-        }
+        import os
+        import urllib.parse as urlparse
+        db_url = os.environ.get("DATABASE_URL")
+        if db_url:
+            url = urlparse.urlparse(db_url)
+            db_config = {
+                "host": url.hostname,
+                "user": urlparse.unquote(url.username or ""),
+                "password": urlparse.unquote(url.password or ""),
+                "database": url.path.lstrip('/'),
+                "port": url.port or 3306
+            }
+        else:
+            db_config = {
+                "host": os.environ.get("DB_HOST", "localhost"),
+                "user": os.environ.get("DB_USER", "root"),
+                "password": os.environ.get("DB_PASSWORD", "root"),
+                "database": os.environ.get("DB_DATABASE", "ai_ecommerce"),
+                "port": int(os.environ.get("DB_PORT", 3306))
+            }
         try:
             conn = mysql.connector.connect(**db_config)
             cursor = conn.cursor()
